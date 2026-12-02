@@ -33,6 +33,7 @@ Zwei Versionen derselben App:
 
 ## Geld seit App-Version 25 (2026-11-25)
 - Karte „Wiederkehrend“ (`fix`): Einträge `{t, a (Ausgabe negativ), rh: m|q|y, dt: nächstes Datum}`. `occ()` erzeugt die Termine. In `money()`: Termine nach dem Kontostand-Datum bis heute zählen zum Kontostand, die nächsten 30 Tage als geplant/erwartet (gleiche Logik wie Einzelbuchungen). Alte Einträge ohne `rh`/`dt` zählen nur in der Monatssumme.
+- Erwartete Einnahmen (Einzelbuchungen und wiederkehrend) zählen nur für die nächsten 30 Tage; geplante Ausgaben aus Einzelbuchungen zählen weiter ohne Grenze (seit 2026-11-29, Artifact-Version 56).
 - Planer: Ist die letzte Einheit abgehakt, wird die Aufgabe entfernt (Rückgängig im Hinweis).
 
 ## Nur im Claude-Dashboard (Stand 2026-11-25, Artifact-Version 27)
@@ -41,6 +42,11 @@ Zwei Versionen derselben App:
 - **Frag Claude** (Fähigkeit `sample`) auf Start: liest Termine, Top 3, Planer und Pipeline; darf Termine anlegen und ändern, aber nicht löschen.
 - **Kunden-Pipeline:** neue Felder `n` (nächster Schritt) und `o` (offener Betrag), Karte „Kunden“ auf Start.
 - In der PWA nicht möglich (kein Connector, kein Claude). Navigation und Kunden-Felder ließen sich übertragen.
+
+## Mails (nur Claude-Dashboard, seit 2026-11-28, Artifact-Version 55)
+- Karte „Mails“ auf Start neben „Nächste 7 Tage“ (`mailc()`), in der PWA ausgeblendet (`NOCLAUDE`).
+- Nicht live: Das All-Inkl-Postfach liest nur der lokale Server `mail` in Claude Code (Desktop-App läuft auf Pascals Mac nicht, deshalb kein `host:mail`).
+- Auf „Mails ins Dashboard“: `search_mails` + `read_mail` für die wichtigsten, dann `S.mail = {at: "TT.MM. HH:MM", l: [{f: Absendername, s: Betreff, d: "JJJJ-MM-TT", z: Kurzfassung, w: 1 = antworten}]}` schreiben (Ablauf wie „Einträge von außen“). Nur Namen, keine Mailadressen. Vor `w: 1` im Ordner `Gesendet` prüfen, ob Pascal schon geantwortet hat.
 
 ## Funktionen (Stand: App-Version 8, 2026-11-19)
 - **Heute:** Tagesbogen 7–22 Uhr, Erledigt-Quote, Routine, Top 3, Gewohnheiten (Schalter „Mo–Fr“), Fokus-Timer, Energie
@@ -53,3 +59,10 @@ Zwei Versionen derselben App:
 - **Prompts:** eigene Kategorien (Emoji + Name, sortierbar), Favoriten, Suche, Platzhalter wie `{{Name}}` werden beim Kopieren abgefragt, Nutzungszähler
 - **Eigene Karten** in jedem Reiter, vorhandene ausblendbar
 - Schnellerfassung und Suche (⌘K), Sicherung und Zusammenführen
+
+## Einträge von außen (Claude schreibt ins Dashboard)
+- Daten liegen in der Artifact-Datenbank: Werkzeuge `mcp__claude-artifacts__db_get` / `db_write` (früher `ArtifactData`), url = Dashboard-Link (steht im Second Brain), collection `data/users/me`, doc `state2`, Felder `json` (der ganze Zustand `S` als JSON-**String**) und `ts` (Zeitstempel ms).
+- Ablauf: lesen (mit `out_dir`), `json` parsen, ändern, `S.ts` **und** `ts` auf jetzt setzen (sonst übernimmt das Dashboard die Änderung nicht), zurückschreiben mit `set` + `if_version`. Offene Dashboard-Tabs übernehmen den neueren Stand automatisch.
+- Wichtige Listen in `S.l`: `umsatz` ({t: Business, a, m: "JJJJ-MM", n: Kunde+Rechnungsnr., dt}), `ledger` (Ein-/Ausgaben, {t, a, dt}), `pipe` (Kunden: {t, s: Phase, n: nächster Schritt, o: offener Betrag}), `planer` (Aufgaben: {t, st, dl, n: Einheiten, h: Stunden, dn: erledigte Tage}), `fix`, `rec`.
+- Was überhaupt hineinkommt: `~/.claude/CLAUDE.md` → „Lebensdashboard: was hinein kommt“.
+
