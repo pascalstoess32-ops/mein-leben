@@ -61,8 +61,14 @@ Zwei Versionen derselben App:
 - Schnellerfassung und Suche (⌘K), Sicherung und Zusammenführen
 
 ## Einträge von außen (Claude schreibt ins Dashboard)
-- Daten liegen in der Artifact-Datenbank: Werkzeuge `mcp__claude-artifacts__db_get` / `db_write` (früher `ArtifactData`), url = Dashboard-Link (steht im Second Brain), collection `data/users/me`, doc `state2`, Felder `json` (der ganze Zustand `S` als JSON-**String**) und `ts` (Zeitstempel ms).
-- Ablauf: lesen (mit `out_dir`), `json` parsen, ändern, `S.ts` **und** `ts` auf jetzt setzen (sonst übernimmt das Dashboard die Änderung nicht), zurückschreiben mit `set` + `if_version`. Offene Dashboard-Tabs übernehmen den neueren Stand automatisch.
+- Daten liegen in der Artifact-Datenbank: slug = Dashboard-Link (steht im Second Brain), Pfad **`data/users/<Nutzer-ID>/state2`**. Die Nutzer-ID zuerst mit `db_whoami` holen; `data/users/me/...` funktioniert **nicht** (→ „exists: false“). Keine IDs/Links hier eintragen, das Repo ist öffentlich. Felder `json` (der ganze Zustand `S` als JSON-**String**) und `ts` (Zeitstempel ms).
+- Werkzeuge (deferred, per ToolSearch laden): `db_get`, `db_str_replace`, `db_write`.
+- Ablauf: `db_get` lesen (gibt den Stand nur als Text zurück, keine Datei → **nie** das ganze `json` neu schreiben, ca. 60 KB, Datenverlust-Gefahr). Ändern mit `db_str_replace` (field `json`, `ifVersion`): eindeutige Textstelle ersetzen bzw. neuen Listeneintrag hinter einen eindeutigen Anker einfügen. Danach `S.ts` **und** `ts` auf jetzt setzen (sonst übernimmt das Dashboard die Änderung nicht): `db_str_replace` `"ts":<alt>` → `"ts":<jetzt>` im `json`, dann `db_write` `merge` `{ts: <jetzt>}` mit `ifVersion`. Offene Dashboard-Tabs übernehmen den neueren Stand automatisch.
 - Wichtige Listen in `S.l`: `umsatz` ({t: Business, a, m: "JJJJ-MM", n: Kunde+Rechnungsnr., dt}), `ledger` (Ein-/Ausgaben, {t, a, dt}), `pipe` (Kunden: {t, s: Phase, n: nächster Schritt, o: offener Betrag}), `planer` (Aufgaben: {t, st, dl, n: Einheiten, h: Stunden, dn: erledigte Tage}), `fix`, `rec`.
 - Was überhaupt hineinkommt: `~/.claude/CLAUDE.md` → „Lebensdashboard: was hinein kommt“.
 
+
+## Kundenkarten (nur Claude-Dashboard, seit 2026-12-03)
+- `kcard()` (Start → Kunden und Business → Pipeline): Aufgaben standardmäßig zugeklappt (`KOPEN[id]`, nicht gespeichert), Knopf „▸ N offene Aufgaben“.
+- Reihenfolge per Ziehen am Griff ⠿ (`data-kgrip`, Pointer Events, `touch-action:none` nur am Griff, damit die Seite scrollbar bleibt; Tastatur: Pfeiltasten auf dem Griff). `kMove(id,von,nach)` sortiert ein. Auto-Scroll: `kTick()` (requestAnimationFrame) scrollt, solange der Finger 90 px vom Rand des scrollenden Elements (`kSc()`) entfernt ist. `kList()` mischt Planer-Aufgaben (`ku` = Kunden-id) und Notizen (`sub`) und sortiert nach Feld `kp`; ohne `kp` stehen sie hinten in der alten Reihenfolge. Beim Verschieben bekommen alle Einträge der Karte `kp` = Position.
+- ⚠️ Die lokale Quelle `mein-leben-dashboard/dashboard.html` ist älter als das Live-Dashboard (Stand 29.11., ohne Kundenkarten-Aufgaben). Nicht von dort veröffentlichen, sonst gehen die neueren Live-Änderungen verloren. Live-Änderungen mit `edit_version` machen.
